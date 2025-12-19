@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horror Game – Final Boss Update</title>
+<style>
+  body { margin:0; background:#000; }
+  canvas { display:block; width:100vw; height:90vh; background:#111; }
+  #controls {
+    height:10vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:20px;
+    background:#000;
+  }
+  button {
+    font-size:1.1em;
+    padding:10px 16px;
+    border:none;
+    border-radius:8px;
+    background:#444;
+    color:#eee;
+    cursor:pointer;
+  }
+  #endingCutscene {
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    background:#000;
+    display:none;
+    z-index:999;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="controls">
+  <button id="forward">Move Forward</button>
+  <button id="jump">Jump</button>
+
+  <!-- Boss buttons -->
+  <button id="shootTank" style="display:none;">Shoot Tank</button>
+  <button id="defeatShark" style="display:none;">Defeat Shark</button>
+  <button id="killSilhouettes" style="display:none;">Kill the Silhouettes</button>
+  <button id="slash" style="display:none;">Slash</button>
+  <button id="explodeMonster" style="display:none;">Explode Monster</button>
+  <button id="crawl" style="display:none;">Crawl!</button>
+  <button id="unlockCage" style="display:none;">Unlock Cage</button>
+  <button id="burnSpores" style="display:none;">Burn Spores</button>
+
+  <!-- NEW Final Boss Buttons -->
+  <button id="slashTires" style="display:none;">Slash Tires</button>
+  <button id="killIceCreamMan" style="display:none;">Kill Ice Cream Man</button>
+</div>
+
+<video id="endingCutscene" controls>
+  <source src="ending.mp4" type="video/mp4">
+</video>
+
+<!-- Player -->
+<img id="boy" src="boy.png" style="display:none">
+
+<!-- Rooms 1–22 -->
+<img id="room1" src="room1.png" style="display:none">
+<img id="room2" src="room2.png" style="display:none">
+<img id="room3" src="room3.png" style="display:none">
+<img id="room4" src="room4.png" style="display:none">
+<img id="room5" src="room5.png" style="display:none">
+<img id="room6" src="room6.png" style="display:none">
+<img id="room7" src="room7.png" style="display:none">
+<img id="room8" src="room8.png" style="display:none">
+<img id="room9" src="room9.png" style="display:none">
+<img id="room10" src="room10.png" style="display:none">
+<img id="room11" src="room11.png" style="display:none">
+<img id="room12" src="room12.png" style="display:none">
+<img id="room13" src="room13.png" style="display:none">
+<img id="room14" src="room14.png" style="display:none">
+<img id="room15" src="room15.png" style="display:none">
+<img id="room16" src="room16.png" style="display:none">
+<img id="room17" src="room17.png" style="display:none">
+<img id="room18" src="room18.png" style="display:none">
+<img id="room19" src="room19.png" style="display:none">
+<img id="room20" src="room20.png" style="display:none">
+<img id="room21" src="room21.png" style="display:none">
+<img id="room22" src="room22.png" style="display:none">
+
+<!-- NEW Final Boss Rooms -->
+<img id="room23" src="room23.png" style="display:none">
+<img id="room24" src="room24.png" style="display:none">
+
+<!-- Enemies -->
+<img id="creepyMan" src="creepyMan.png" style="display:none">
+<img id="deathCreepyMan" src="deathCreepyMan.png" style="display:none">
+
+<img id="silhouetteImg" src="silhouette.png" style="display:none">
+
+<img id="tank" src="tank.png" style="display:none">
+<img id="deathTank" src="deathTank.png" style="display:none">
+
+<img id="shark" src="shark.png" style="display:none">
+<img id="deathShark" src="deathShark.png" style="display:none">
+
+<img id="butcher" src="butcher.png" style="display:none">
+<img id="deathButcher" src="deathButcher.png" style="display:none">
+
+<img id="monster" src="monster.png" style="display:none">
+<img id="deathMonster" src="deathMonster.png" style="display:none">
+
+<img id="stuffedAnimal" src="stuffedAnimal.png" style="display:none">
+
+<!-- Ghoul -->
+<img id="ghoul" src="ghoul.png" style="display:none">
+<img id="deathGhoul" src="deathGhoul.png" style="display:none">
+
+<!-- Dog + Cage -->
+<img id="dog" src="dog.png" style="display:none">
+<img id="cage" src="cage.png" style="display:none">
+
+<!-- Mushroom Monster -->
+<img id="mushroomMonster" src="mushroomMonster.png" style="display:none">
+<img id="deathMushroom" src="deathMushroom.png" style="display:none">
+<img id="spore" src="spore.png" style="display:none">
+
+<!-- NEW Final Boss -->
+<img id="iceCreamTruck" src="iceCreamTruck.png" style="display:none">
+<img id="deathIceCreamMan" src="deathIceCreamMan.png" style="display:none">
+
+<script>
+// ===== Setup =====
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = Math.floor(window.innerHeight * 0.9);
+
+const endingVideo = document.getElementById('endingCutscene');
+const groundY = canvas.height - 60;
+
+let currentRoom = 1;
+let moveForward = false;
+let showDeath = false;
+let deathImage = null;
+let deathResetScheduled = false;
+let endSequenceStarted = false;
+
+// ===== Player =====
+const player = {
+  x: 50,
+  y: canvas.height - 200,
+  w: 128,
+  h: 128,
+  vy: 0,
+  onGround: true,
+  speed: 5
+};
+
+// ===== Buttons pressed flags =====
+let shootTankPressed = false;
+let defeatSharkPressed = false;
+let slashPressed = false;
+let explodeMonsterPressed = false;
+let burnSporesPressed = false;
+let unlockCagePressed = false;
+
+// ===== Bunny / Extra Life =====
+let stuffedAnimal = {
+  active: false,
+  x: 0,
+  y: 0,
+  w: 80,
+  h: 80
+};
+let extraLife = false;
+
+// ===== Creepy Man =====
+let creepyMan = {
+  x: canvas.width/2 - 40,
+  y: groundY - 100,
+  w: 80,
+  h: 100,
+  speed: 1.5,
+  active: false
+};
+
+// ===== Silhouettes =====
+let silhouettes = [];
+
+// ===== Tank =====
+let tank = {
+  x: canvas.width - 250,
+  y: groundY - 180,
+  w: 200,
+  h: 180,
+  alive: true
+};
+
+// ===== Shark =====
+let shark = {
+  x: canvas.width - 300,
+  y: groundY - 180,
+  w: 220,
+  h: 180,
+  speed: 1.2,
+  alive: true
+};
+
+// ===== Butcher =====
+let butcher = {
+  x: canvas.width - 250,
+  y: groundY - 180,
+  w: 180,
+  h: 180,
+  alive: true
+};
+
+// ===== Monster (Room 13) =====
+let monster = {
+  x: canvas.width - 250,
+  y: groundY - 200,
+  w: 200,
+  h: 200,
+  alive: true
+};
+
+// ===== Ghoul (Room 16) =====
+let ghoul = {
+  x: canvas.width - 250,
+  y: groundY - 180,
+  w: 200,
+  h: 180,
+  awake: false,
+  grabbing: false,
+  alive: true
+};
+
+let crawlActive = false;
+let crawlTaps = 0;
+let crawlRequired = 20;
+
+// ===== Dog Rescue (Room 18) =====
+let dog = {
+  active: false,
+  rescued: false,
+  x: 0,
+  y: 0,
+  w: 120,
+  h: 120
+};
+
+let cage = {
+  active: false,
+  x: 0,
+  y: 0,
+  w: 150,
+  h: 150
+};
+
+// ===== Mushroom Monster (Room 21) =====
+let mushroomMonster = {
+  x: canvas.width - 300,
+  y: groundY - 200,
+  w: 200,
+  h: 200,
+  speed: 0.6,
+  alive: true
+};
+
+let spores = [];
+
+function spawnSpore() {
+  spores.push({
+    x: canvas.width - 150,
+    y: groundY - 200 - Math.random() * 150,
+    w: 60,
+    h: 60,
+    speed: 1 + Math.random() * 1.5,
+    alive: true
+  });
+}
+
+// ===== FINAL BOSS — Killer Ice Cream Truck (Room 23) =====
+let iceCreamTruck = {
+  x: canvas.width + 400,   // starts far off-screen
+  y: groundY - 200,
+  w: 300,
+  h: 200,
+  speed: 2,
+  alive: true,
+  tiresSlashed: false
+};
+
+let slashTiresPressed = false;
+let killIceCreamManPressed = false;
+
+// ===== Helpers =====
+function handleJump() {
+  if (player.onGround) {
+    player.vy = -40;
+    player.onGround = false;
+  }
+}
+
+function resetPlayer() {
+  player.x = 50;
+  player.y = canvas.height - 200;
+  player.vy = 0;
+  player.onGround = true;
+}
+
+function addSilhouette(x, y, w = 80, h = 120, speed = 1.0) {
+  silhouettes.push({
+    x, y, w, h, speed,
+    alive: true,
+    img: document.getElementById('silhouetteImg')
+  });
+}
+
+// ===== Controls =====
+const forwardBtn = document.getElementById('forward');
+
+forwardBtn.addEventListener('mousedown', () => moveForward = true);
+forwardBtn.addEventListener('mouseup', () => moveForward = false);
+forwardBtn.addEventListener('mouseleave', () => moveForward = false);
+
+forwardBtn.addEventListener('touchstart', e => {
+  e.preventDefault();
+  moveForward = true;
+});
+forwardBtn.addEventListener('touchend', e => {
+  e.preventDefault();
+  moveForward = false;
+});
+
+document.getElementById('jump').addEventListener('click', handleJump);
+
+document.getElementById('shootTank').addEventListener('click', () => shootTankPressed = true);
+document.getElementById('defeatShark').addEventListener('click', () => defeatSharkPressed = true);
+document.getElementById('slash').addEventListener('click', () => slashPressed = true);
+document.getElementById('explodeMonster').addEventListener('click', () => explodeMonsterPressed = true);
+document.getElementById('crawl').addEventListener('click', () => {
+  if (crawlActive) crawlTaps++;
+});
+document.getElementById('unlockCage').addEventListener('click', () => unlockCagePressed = true);
+document.getElementById('burnSpores').addEventListener('click', () => burnSporesPressed = true);
+
+// ===== NEW Final Boss Buttons =====
+document.getElementById('slashTires').addEventListener('click', () => slashTiresPressed = true);
+document.getElementById('killIceCreamMan').addEventListener('click', () => killIceCreamManPressed = true);
+// ===== Update Logic =====
+function update() {
+  if (showDeath) return;
+
+  // Gravity
+  player.vy += 1;
+  player.y += player.vy;
+  if (player.y + player.h > groundY) {
+    player.y = groundY - player.h;
+    player.vy = 0;
+    player.onGround = true;
+  }
+
+  // Movement
+  if (moveForward) player.x += player.speed;
+
+  // ===== Bunny Follow Logic =====
+  if (stuffedAnimal.active) {
+    const followSpeed = 3;
+    const targetX = player.x - 100;
+
+    if (stuffedAnimal.x < targetX) stuffedAnimal.x += followSpeed;
+    else if (stuffedAnimal.x > targetX) stuffedAnimal.x -= followSpeed;
+
+    stuffedAnimal.y = groundY - stuffedAnimal.h;
+  }
+
+  // ===== ROOM TRANSITIONS =====
+
+  if (currentRoom === 1 && player.x > canvas.width) {
+    currentRoom = 2;
+    resetPlayer();
+  }
+
+  else if (currentRoom === 2 && player.x > canvas.width) {
+    currentRoom = 3;
+    resetPlayer();
+  }
+
+  else if (currentRoom === 3 && player.x > canvas.width) {
+    currentRoom = 4;
+    resetPlayer();
+  }
+
+  else if (currentRoom === 4 && player.x > canvas.width) {
+    currentRoom = 5;
+    resetPlayer();
+    creepyMan.active = true;
+    creepyMan.x = canvas.width / 2 - creepyMan.w / 2;
+  }
+
+  // ===== ROOM 5 — CREEPY MAN =====
+  else if (currentRoom === 5) {
+    if (creepyMan.active) {
+      const overlapX =
+        creepyMan.x + creepyMan.w > player.x &&
+        creepyMan.x < player.x + player.w;
+
+      const overlapY =
+        player.y + player.h > creepyMan.y &&
+        player.y < creepyMan.y + creepyMan.h;
+
+      if (overlapX && overlapY) {
+        showDeath = true;
+        deathImage = document.getElementById("deathCreepyMan");
+        if (!deathResetScheduled) {
+          deathResetScheduled = true;
+          setTimeout(resetGame, 3000);
+        }
+      }
+    }
+
+    if (player.x > canvas.width) {
+      currentRoom = 6;
+      resetPlayer();
+      creepyMan.active = false;
+    }
+  }
+
+  // ===== ROOM 6 → ROOM 7 =====
+  else if (currentRoom === 6 && player.x > canvas.width) {
+    currentRoom = 7;
+    resetPlayer();
+    addSilhouette(canvas.width - 100, groundY - 120);
+    document.getElementById("killSilhouettes").style.display = "inline-block";
+  }
+
+  // ===== ROOM 7 — SILHOUETTES =====
+  else if (currentRoom === 7) {
+    silhouettes.forEach(s => {
+      if (s.alive) {
+        s.x -= s.speed;
+
+        const overlapX =
+          s.x + s.w > player.x &&
+          s.x < player.x + player.w;
+
+        const overlapY =
+          player.y + player.h > s.y &&
+          player.y < s.y + s.h;
+
+        if (overlapX && overlapY) {
+          showDeath = true;
+          deathImage = document.getElementById("silhouetteImg");
+          if (!deathResetScheduled) {
+            deathResetScheduled = true;
+            setTimeout(resetGame, 3000);
+          }
+        }
+      }
+    });
+
+    if (player.x > canvas.width) {
+      currentRoom = 8;
+      resetPlayer();
+      silhouettes = [];
+    }
+  }
+
+  // ===== ROOM 8 → ROOM 9 =====
+  else if (currentRoom === 8 && player.x > canvas.width) {
+    currentRoom = 9;
+    resetPlayer();
+    document.getElementById("shootTank").style.display = "inline-block";
+  }
+
+  // ===== ROOM 9 — TANK =====
+  else if (currentRoom === 9) {
+    if (tank.alive) {
+      const overlapX =
+        tank.x + tank.w > player.x &&
+        tank.x < player.x + player.w;
+
+      const overlapY =
+        player.y + player.h > tank.y &&
+        player.y < tank.y + tank.h;
+
+      if (overlapX && overlapY) {
+        showDeath = true;
+        deathImage = document.getElementById("deathTank");
+        if (!deathResetScheduled) {
+          deathResetScheduled = true;
+          setTimeout(resetGame, 3000);
+        }
+      }
+    }
+
+    if (shootTankPressed) {
+      tank.alive = false;
+      document.getElementById("shootTank").style.display = "none";
+    }
+
+    if (player.x > canvas.width) {
+      currentRoom = 10;
+      resetPlayer();
+      document.getElementById("defeatShark").style.display = "inline-block";
+    }
+  }
+
+  // ===== ROOM 10 — SHARK =====
+  else if (currentRoom === 10) {
+    if (shark.alive) {
+      shark.x -= shark.speed;
+
+      const overlapX =
+        shark.x + shark.w > player.x &&
+        shark.x < player.x + player.w;
+
+      const overlapY =
+        player.y + player.h > shark.y &&
+        player.y < shark.y + shark.h;
+
+      if (overlapX && overlapY) {
+        showDeath = true;
+        deathImage = document.getElementById("deathShark");
+        if (!deathResetScheduled) {
+          deathResetScheduled = true;
+          setTimeout(resetGame, 3000);
+        }
+      }
+    }
+
+    if (defeatSharkPressed) {
+      shark.alive = false;
+      document.getElementById("defeatShark").style.display = "none";
+    }
+
+    if (player.x > canvas.width) {
+      currentRoom = 11;
+      resetPlayer();
+      document.getElementById("slash").style.display = "inline-block";
+    }
+  }
+
+  // ===== ROOM 11 — BUTCHER =====
+  else if (currentRoom === 11) {
+    if (butcher.alive) {
+      const overlapX =
+        butcher.x + butcher.w > player.x &&
+        butcher.x < player.x + player.w;
+
+      const overlapY =
+        player.y + player.h > butcher.y &&
+        player.y < butcher.y + butcher.h;
+
+      if (overlapX && overlapY) {
+        showDeath = true;
+        deathImage = document.getElementById("deathButcher");
+        if (!deathResetScheduled) {
+          deathResetScheduled = true;
+          setTimeout(resetGame, 3000);
+        }
+      }
+    }
+
+    if (slashPressed) {
+      butcher.alive = false;
+      document.getElementById("slash").style.display = "none";
+    }
+
+    if (player.x > canvas.width) {
+      currentRoom = 12;
+      resetPlayer();
+      endSequenceStarted = true;
+
+      endingVideo.style.display = "block";
+      canvas.style.display = "none";
+      document.getElementById("controls").style.display = "none";
+
+      endingVideo.play().catch(() => {});
+    }
+  }
+
+  // ===== ROOM 12 → ROOM 13 =====
+  else if (currentRoom === 12 && player.x > canvas.width) {
+    currentRoom = 13;
+    resetPlayer();
+    document.getElementById("explodeMonster").style.display = "inline-block";
+  }
+
+  // ===== ROOM 13 — MONSTER =====
+  else if (currentRoom === 13) {
+    if (monster.alive) {
+      const overlapX =
+        monster.x + monster.w > player.x &&
+        monster.x < player.x + player.w;
+
+      const overlapY =
+        player.y + player.h > monster.y &&
+        player.y < monster.y + monster.h;
+
+      if (overlapX && overlapY) {
+        showDeath = true;
+        deathImage = document.getElementById("deathMonster");
+        if (!deathResetScheduled) {
+          deathResetScheduled = true;
+          setTimeout(resetGame, 3000);
+        }
+      }
+    }
+
+    if (explodeMonsterPressed) {
+      monster.alive = false;
+      document.getElementById("explodeMonster").style.display = "none";
+    }
+
+    if (player.x > canvas.width) {
+      currentRoom = 14;
+      resetPlayer();
+
+      stuffedAnimal.active = true;
+      extraLife = true;
+
+      stuffedAnimal.x = canvas.width / 2 - stuffedAnimal.w / 2;
+      stuffedAnimal.y = groundY - stuffedAnimal.h;
+    }
+  }
+
+  // ===== ROOM 14 → ROOM 15 =====
+  else if (currentRoom === 14 && player.x > canvas.width) {
+    currentRoom = 15;
+    resetPlayer();
+  }
+
+  // ===== ROOM 15 → ROOM 16 =====
+  else if (currentRoom === 15 && player.x > canvas.width) {
+    currentRoom = 16;
+    resetPlayer();
+
+    ghoul.awake = false;
+    ghoul.grabbing = false;
+    crawlActive = false;
+    crawlTaps = 0;
+    document.getElementById("crawl").style.display = "none";
+  }
+
+  // ===== ROOM 16 — CRAWLING GHOUL =====
+  else if (currentRoom === 16) {
+
+    if (!ghoul.awake && player.x > canvas.width / 2) {
+      ghoul.awake = true;
+      ghoul.grabbing = true;
+      crawlActive = true;
+      crawlTaps = 0;
+      document.getElementById("crawl").style.display = "inline-block";
+    }
+
+    if (ghoul.grabbing) {
+
+      // Bunny sacrifice
+      if (stuffedAnimal.active && extraLife) {
+        stuffedAnimal.active = false;
+        extraLife = false;
+
+        ghoul.grabbing = false;
+        crawlActive = false;
+        document.getElementById("crawl").style.display = "none";
+
+        return;
+      }
+
+      // Crawl mechanic
+      if (crawlActive) {
+        if (crawlTaps >= crawlRequired) {
+          ghoul.grabbing = false;
+          crawlActive = false;
+          document.getElementById("crawl").style.display = "none";
+        }
+      }
+
+      // Fail state
+      if (crawlActive && crawlTaps < crawlRequired && player.x > canvas.width - 50) {
+        showDeath = true;
+        deathImage = document.getElementById("deathGhoul");
+        if (!deathResetScheduled) {
+          deathResetScheduled = true;
+          setTimeout(resetGame, 3000);
+        }
+      }
+    }
+
+    if (!ghoul.grabbing && player.x > canvas.width) {
+      currentRoom = 17;
+      resetPlayer();
+      document.getElementById("crawl").style.display = "none";
+    }
+  }
+
+  // ===== ROOM 17 → ROOM 18 =====
+  else if (currentRoom === 17 && player.x > canvas.width) {
+    currentRoom = 18;
+    resetPlayer();
+
+    cage.active = true;
+    dog.active = true;
+    dog.rescued = false;
+
+    cage.x = canvas.width / 2 - cage.w / 2;
+    cage.y = groundY - cage.h;
+
+    dog.x = cage.x + (cage.w / 2 - dog.w / 2);
+    dog.y = groundY - dog.h;
+
+    document.getElementById("unlockCage").style.display = "inline-block";
+  }
+
+  // ===== ROOM 18 — DOG RESCUE =====
+  else if (currentRoom === 18) {
+
+    if (unlockCagePressed && !dog.rescued) {
+      unlockCagePressed = false;
+
+      cage.active = false;
+      dog.rescued = true;
+
+      dog.x = cage.x + (cage.w / 2 - dog.w / 2);
+      dog.y = groundY - dog.h;
+
+      extraLife = true;
+
+      document.getElementById("unlockCage").style.display = "none";
+    }
+
+    if (player.x > canvas.width) {
+      currentRoom = 19;
+      resetPlayer();
+    }
+  }
+
+  // ===== ROOM 19 — SAFE =====
+  else if (currentRoom === 19) {
+    if (player.x > canvas.width) {
+      currentRoom = 20;
+      resetPlayer();
+    }
+  }
+
+  // ===== ROOM 20 — SAFE =====
+  else if (currentRoom === 20) {
+    if (player.x > canvas.width) {
+      currentRoom = 21;
+      resetPlayer();
+
+      mushroomMonster.alive = true;
+      mushroomMonster.x = canvas.width - 300;
+
+      spores = [];
+      burnSporesPressed = false;
+
+      document.getElementById("burnSpores").style.display = "inline-block";
+    }
+  }
+
+  // ===== ROOM 21 — MUSHROOM MONSTER =====
+  else if (currentRoom === 21) {
+
+    if (mushroomMonster.alive) {
+      mushroomMonster.x -= mushroomMonster.speed;
+
+      const overlapX =
+        mushroomMonster.x + mushroomMonster.w > player.x &&
+        mushroomMonster.x < player.x + player.w;
+
+      const overlapY =
+        player.y + player.h > mushroomMonster.y &&
+        player.y < mushroomMonster.y + mushroomMonster.h;
+
+      if (overlapX && overlapY) {
+        if (extraLife) {
+          extraLife = false;
+          mushroomMonster.x += 200;
+        } else {
+          showDeath = true;
+          deathImage = document.getElementById("deathMushroom");
+          if (!deathResetScheduled) {
+            deathResetScheduled = true;
+            setTimeout(resetGame, 3000);
+          }
+        }
+      }
+    }
+
+    if (Math.random() < 0.02) spawnSpore();
+
+    spores.forEach(sp => {
+      if (sp.alive) {
+        sp.x -= sp.speed;
+
+        const overlapX =
+          sp.x + sp.w > player.x &&
+          sp.x < player.x + player.w;
+
+        const overlapY =
+          player.y + player.h > sp.y &&
+          player.y < sp.y + sp.h;
+
+        if (overlapX && overlapY) {
+          if (extraLife) {
+            extraLife = false;
+            sp.alive = false;
+          } else {
+            showDeath = true;
+            deathImage = document.getElementById("deathMushroom");
+            if (!deathResetScheduled) {
+              deathResetScheduled = true;
+              setTimeout(resetGame, 3000);
+            }
+          }
+        }
+      }
+    });
+
+    if (burnSporesPressed) {
+      burnSporesPressed = false;
+
+      spores = [];
+      mushroomMonster.alive = false;
+
+      document.getElementById("burnSpores").style.display = "none";
+    }
+
+    if (!mushroomMonster.alive && player.x > canvas.width) {
+      currentRoom = 22;
+      resetPlayer();
+    }
+  }
+
+  // ===== ROOM 22 — SPOOKY FOREST PATH =====
+  else if (currentRoom === 22) {
+    if (player.x > canvas.width) {
+      currentRoom = 23;
+      resetPlayer();
+
+      // Final boss setup
+      iceCreamTruck.x = canvas.width + 400;
+      iceCreamTruck.speed = 2;
+      iceCreamTruck.alive = true;
+      iceCreamTruck.tiresSlashed = false;
+
+      slashTiresPressed = false;
+      killIceCreamManPressed = false;
+
+      document.getElementById("slashTires").style.display = "inline-block";
+      document.getElementById("killIceCreamMan").style.display = "none";
+    }
+  }
+
+  // ============================================================
+  // ===== ROOM 23 — FINAL BOSS: KILLER ICE CREAM TRUCK ========
+  // ============================================================
+  else if (currentRoom === 23) {
+
+    // Truck moves toward player unless tires are slashed
+    if (iceCreamTruck.alive && !iceCreamTruck.tiresSlashed) {
+      iceCreamTruck.x -= iceCreamTruck.speed;
+      iceCreamTruck.speed += 0.01; // slowly accelerates
+    }
+
+    // Collision with player
+    const overlapX =
+      iceCreamTruck.x + iceCreamTruck.w > player.x &&
+      iceCreamTruck.x < player.x + player.w;
+
+    const overlapY =
+      player.y + player.h > iceCreamTruck.y &&
+      player.y < iceCreamTruck.y + iceCreamTruck.h;
+
+    if (overlapX && overlapY) {
+      if (extraLife) {
+        extraLife = false;
+        iceCreamTruck.x += 200; // push truck back
+      } else {
+        showDeath = true;
+        deathImage = document.getElementById("deathIceCreamMan");
+        if (!deathResetScheduled) {
+          deathResetScheduled = true;
+          setTimeout(resetGame, 3000);
+        }
+      }
+    }
+
+    // ===== Slash Tires =====
+    if (slashTiresPressed && !iceCreamTruck.tiresSlashed) {
+      slashTiresPressed = false;
+
+      iceCreamTruck.tiresSlashed = true;
+      iceCreamTruck.speed = 0;
+
+      // Hide slash button
+      document.getElementById("slashTires").style.display = "none";
+
+      // Show kill button immediately (Option A)
+      document.getElementById("killIceCreamMan").style.display = "inline-block";
+    }
+
+    // ===== Kill Ice Cream Man =====
+    if (killIceCreamManPressed) {
+      killIceCreamManPressed = false;
+
+      iceCreamTruck.alive = false;
+      showDeath = true;
+      deathImage = document.getElementById("deathIceCreamMan");
+
+      // End game after 3 seconds → Room 24
+      setTimeout(() => {
+        showDeath = false;
+        currentRoom = 24;
+        resetPlayer();
+      }, 3000);
+    }
+  }
+
+  // ===== ROOM 24 — ENDING ROOM =====
+  else if (currentRoom === 24) {
+    // Player wins — nothing dangerous here
+    // You can add credits or a final cutscene later
+  }
+}
+// ===== Draw =====
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Background for current room
+  const bgId = "room" + currentRoom;
+  const bgImg = document.getElementById(bgId);
+  if (bgImg) {
+    ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+  }
+
+  // Ground strip
+  ctx.fillStyle = "#333";
+  ctx.fillRect(0, groundY, canvas.width, 60);
+
+  // Player (hidden during ending video)
+  if (currentRoom !== 12 || !endSequenceStarted) {
+    ctx.drawImage(
+      document.getElementById('boy'),
+      player.x,
+      player.y,
+      player.w,
+      player.h
+    );
+  }
+
+  // Creepy Man (Room 5)
+  if (currentRoom === 5 && creepyMan.active) {
+    ctx.drawImage(
+      document.getElementById('creepyMan'),
+      creepyMan.x,
+      creepyMan.y,
+      creepyMan.w,
+      creepyMan.h
+    );
+  }
+
+  // Silhouettes (Room 7)
+  if (currentRoom === 7) {
+    silhouettes.forEach(s => {
+      if (s.alive) {
+        ctx.drawImage(s.img, s.x, s.y, s.w, s.h);
+      }
+    });
+  }
+
+  // Tank (Room 9)
+  if (currentRoom === 9 && tank.alive) {
+    ctx.drawImage(
+      document.getElementById('tank'),
+      tank.x,
+      tank.y,
+      tank.w,
+      tank.h
+    );
+  }
+
+  // Shark (Room 10)
+  if (currentRoom === 10 && shark.alive) {
+    ctx.drawImage(
+      document.getElementById('shark'),
+      shark.x,
+      shark.y,
+      shark.w,
+      shark.h
+    );
+  }
+
+  // Butcher (Room 11)
+  if (currentRoom === 11 && butcher.alive) {
+    ctx.drawImage(
+      document.getElementById('butcher'),
+      butcher.x,
+      butcher.y,
+      butcher.w,
+      butcher.h
+    );
+  }
+
+  // Monster (Room 13)
+  if (currentRoom === 13 && monster.alive) {
+    ctx.drawImage(
+      document.getElementById('monster'),
+      monster.x,
+      monster.y,
+      monster.w,
+      monster.h
+    );
+  }
+
+  // Stuffed Animal Bunny
+  if (stuffedAnimal.active) {
+    ctx.drawImage(
+      document.getElementById('stuffedAnimal'),
+      stuffedAnimal.x,
+      stuffedAnimal.y,
+      stuffedAnimal.w,
+      stuffedAnimal.h
+    );
+  }
+
+  // Ghoul (Room 16)
+  if (currentRoom === 16 && ghoul.alive) {
+    ctx.drawImage(
+      document.getElementById('ghoul'),
+      ghoul.x,
+      ghoul.y,
+      ghoul.w,
+      ghoul.h
+    );
+  }
+
+  // Cage (Room 18)
+  if (currentRoom === 18 && cage.active) {
+    ctx.drawImage(
+      document.getElementById('cage'),
+      cage.x,
+      cage.y,
+      cage.w,
+      cage.h
+    );
+  }
+
+  // Dog (Room 18)
+  if (currentRoom === 18 && dog.active) {
+    ctx.drawImage(
+      document.getElementById('dog'),
+      dog.x,
+      dog.y,
+      dog.w,
+      dog.h
+    );
+  }
+
+  // Mushroom Monster (Room 21)
+  if (currentRoom === 21 && mushroomMonster.alive) {
+    ctx.drawImage(
+      document.getElementById('mushroomMonster'),
+      mushroomMonster.x,
+      mushroomMonster.y,
+      mushroomMonster.w,
+      mushroomMonster.h
+    );
+  }
+
+  // Spores (Room 21)
+  if (currentRoom === 21) {
+    spores.forEach(sp => {
+      if (sp.alive) {
+        ctx.drawImage(
+          document.getElementById('spore'),
+          sp.x,
+          sp.y,
+          sp.w,
+          sp.h
+        );
+      }
+    });
+  }
+
+  // ===== FINAL BOSS — Ice Cream Truck (Room 23) =====
+  if (currentRoom === 23 && iceCreamTruck.alive) {
+    ctx.drawImage(
+      document.getElementById('iceCreamTruck'),
+      iceCreamTruck.x,
+      iceCreamTruck.y,
+      iceCreamTruck.w,
+      iceCreamTruck.h
+    );
+  }
+
+  // ===== ROOM 24 — Ending Room =====
+  if (currentRoom === 24) {
+    // Nothing special drawn here yet — background only
+    // You can add credits or a victory sprite later
+  }
+
+  // ===== Death overlay =====
+  if (showDeath && deathImage && currentRoom !== 12) {
+    ctx.drawImage(deathImage, 0, 0, canvas.width, canvas.height);
+  }
+}
+// ===== Main Loop =====
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// ===== Preload images and start =====
+let imagesLoaded = 0;
+
+const idsToPreload = [
+  'boy',
+  'room1','room2','room3','room4','room5','room6','room7','room8','room9',
+  'room10','room11','room12','room13','room14','room15','room16','room17','room18',
+  'room19','room20','room21','room22','room23','room24',
+  'creepyMan','deathCreepyMan','silhouetteImg',
+  'tank','deathTank','shark','deathShark',
+  'butcher','deathButcher','monster','deathMonster',
+  'stuffedAnimal','ghoul','deathGhoul',
+  'dog','cage',
+  'mushroomMonster','deathMushroom','spore',
+  'iceCreamTruck','deathIceCreamMan'
+];
+
+function onImgLoad() {
+  imagesLoaded++;
+  if (imagesLoaded === idsToPreload.length) {
+    loop(); // Start game
+  }
+}
+
+idsToPreload.forEach(id => {
+  const img = document.getElementById(id);
+  if (img) {
+    img.onload = onImgLoad;
+    img.onerror = () => console.error("Image failed to load:", img.src);
+  } else {
+    console.warn("Missing image element with id:", id);
+  }
+});
+
+// ===== Video end handler =====
+endingVideo.addEventListener("ended", () => {
+  endingVideo.style.display = "none";
+  canvas.style.display = "block";
+  document.getElementById("controls").style.display = "flex";
+
+  currentRoom = 13;
+  resetPlayer();
+  monster.alive = true;
+
+  document.getElementById("explodeMonster").style.display = "inline-block";
+});
+
+// ===== Reset Game =====
+function resetGame() {
+  currentRoom = 1;
+  resetPlayer();
+
+  // Reset all enemies
+  creepyMan.active = false;
+  silhouettes = [];
+
+  tank.alive = true;
+  shark.alive = true;
+  butcher.alive = true;
+  monster.alive = true;
+
+  ghoul.awake = false;
+  ghoul.grabbing = false;
+  ghoul.alive = true;
+
+  // Bunny + extra life
+  stuffedAnimal.active = false;
+  extraLife = false;
+
+  // Dog + cage
+  dog.active = false;
+  dog.rescued = false;
+  cage.active = false;
+
+  // Mushroom monster
+  mushroomMonster.alive = true;
+  spores = [];
+  burnSporesPressed = false;
+
+  // Final boss reset
+  iceCreamTruck.alive = true;
+  iceCreamTruck.tiresSlashed = false;
+  iceCreamTruck.x = canvas.width + 400;
+  iceCreamTruck.speed = 2;
+
+  slashTiresPressed = false;
+  killIceCreamManPressed = false;
+
+  // UI reset
+  showDeath = false;
+  deathImage = null;
+  deathResetScheduled = false;
+
+  shootTankPressed = false;
+  defeatSharkPressed = false;
+  slashPressed = false;
+  explodeMonsterPressed = false;
+  unlockCagePressed = false;
+
+  crawlActive = false;
+  crawlTaps = 0;
+
+  canvas.style.display = "block";
+  document.getElementById("controls").style.display = "flex";
+  endingVideo.style.display = "none";
+
+  // Hide all buttons
+  document.getElementById("shootTank").style.display = "none";
+  document.getElementById("defeatShark").style.display = "none";
+  document.getElementById("killSilhouettes").style.display = "none";
+  document.getElementById("slash").style.display = "none";
+  document.getElementById("explodeMonster").style.display = "none";
+  document.getElementById("crawl").style.display = "none";
+  document.getElementById("unlockCage").style.display = "none";
+  document.getElementById("burnSpores").style.display = "none";
+  document.getElementById("slashTires").style.display = "none";
+  document.getElementById("killIceCreamMan").style.display = "none";
+}
+</script>
+</body>
+</html>
